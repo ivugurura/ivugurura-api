@@ -34,7 +34,12 @@ export const addNewTopic = async (req, res) => {
 
 export const getAllTopics = async (req, res) => {
   const { languageId } = req.body;
-  const { category, truncate = 20, canTruncate = "no" } = req.query;
+  const {
+    category,
+    truncate = 20,
+    canTruncate = "no",
+    search = "",
+  } = req.query;
   const { offset, limit } = getPaginator(req.query);
   let order = [
     ["createdAt", "DESC"],
@@ -46,6 +51,12 @@ export const getAllTopics = async (req, res) => {
   }
   if (category !== "" && !isNaN(category)) {
     conditions = { ...conditions, categoryId: category };
+  }
+  const searchKey = typeof search === "string" ? search.trim() : "";
+  if (searchKey) {
+    // Escape LIKE wildcards so "%" and "_" match literally.
+    const escaped = searchKey.replace(/[\\%_]/g, "\\$&");
+    conditions = { ...conditions, title: { [Op.iLike]: `%${escaped}%` } };
   }
 
   const [rows, count] = await Promise.all([
