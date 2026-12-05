@@ -150,9 +150,14 @@ export const getOneTopic = async (req, res) => {
   topic.description = trancated;
   let [related, views] = await Promise.all([
     dbHelper.findAll(
-      { categoryId: topic.categoryId, [Op.not]: { id: id } },
+      {
+        categoryId: topic.categoryId,
+        languageId,
+        isPublished: true,
+        [Op.not]: { id: id },
+      },
       undefined,
-      [["title", "ASC"]],
+      [["createdAt", "DESC"]],
       undefined,
       0,
       10,
