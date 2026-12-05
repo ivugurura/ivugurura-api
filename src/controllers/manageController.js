@@ -20,6 +20,9 @@ const messageDb = new QueryHelper(Message);
 const tbEntityDisplay = new QueryHelper(EntityDisplay);
 const { Op } = Sequelize;
 
+/** Quick search shows a handful; the topics page lists the rest. */
+const SEARCH_LIMIT = { topics: 6, categories: 5 };
+
 /**
  * @param {*} req Express request
  * @param {*} res Express response
@@ -27,8 +30,15 @@ const { Op } = Sequelize;
 export const searchInfo = async (req, res) => {
   const { languageId } = req.body;
   const { searchKey } = req.query;
+  const key = typeof searchKey === "string" ? searchKey.trim() : "";
+  // Too short to be useful, and "" would match everything.
+  if (key.length < 2) {
+    return serverResponse(res, 200, "Success", { topics: [], categories: [] });
+  }
+  // Escape LIKE wildcards so "%" and "_" match literally.
+  const escaped = key.replace(/[\\%_]/g, "\\$&");
   const condition = {
-    [Op.iLike]: `%${searchKey}%`,
+    [Op.iLike]: `%${escaped}%`,
   };
   const topicConditions = {
     languageId,
@@ -40,18 +50,32 @@ export const searchInfo = async (req, res) => {
     languageId,
     name: condition,
   };
-  const topics = await topicDb.findAll(
-    topicConditions,
-    null,
-    [["title", "ASC"]],
-    ["id", "title", "slug", "description", "content", "updatedAt"],
-  );
-  const categories = await categoryDb.findAll(
-    categoryConditions,
-    null,
-    [["name", "ASC"]],
-    ["id", "name", "slug"],
-  );
+  const [topics, categories] = await Promise.all([
+    topicDb.findAll(
+      topicConditions,
+      null,
+      [["updatedAt", "DESC"]],
+      [
+        "id",
+        "title",
+        "slug",
+        "description",
+        "content",
+        "coverImage",
+        "updatedAt",
+      ],
+      0,
+      SEARCH_LIMIT.topics,
+    ),
+    categoryDb.findAll(
+      categoryConditions,
+      null,
+      [["name", "ASC"]],
+      ["id", "name", "slug"],
+      0,
+      SEARCH_LIMIT.categories,
+    ),
+  ]);
   const searched = {
     topics: topics
       .map(x => x.get({ plain: true }))

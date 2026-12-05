@@ -1,7 +1,7 @@
 export const categoriesTopicQuery = languageId => {
   return `
     select 
-      c.id, c."name", c.slug
+      c.id, c."name", c.slug, cast(count(t.id) as int) as "topicsCount"
     from 
       topics t 
     inner join 
@@ -10,6 +10,7 @@ export const categoriesTopicQuery = languageId => {
       t."categoryId" = c.id 
     where 
       t."languageId"=${languageId} 
+      and t."isPublished" = true
     group by 
       c.id, c."name", c.slug
 `;
